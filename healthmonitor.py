@@ -1,78 +1,105 @@
 import os
 import shutil
+import argparse
 from datetime import datetime
+from pathlib import Path
 
 
 def disk_usage(path):
-    total, used, free = shutil.disk_usage(path)
+    usage = shutil.disk_usage(path)
     gb = 1024 ** 3
-    return total / gb, used / gb, free / gb
+    return usage.total / gb, usage.used / gb, usage.free / gb
 
 
 def human_size(num_bytes):
-    units = ["B", "KB", "MB", "GB", "TB"]
     size = float(num_bytes)
+    units = ("B", "KB", "MB", "GB", "TB", "PB")
 
     for unit in units:
-        if size < 1024 or unit == "TB":
+        if abs(size) < 1024 or unit == units[-1]:
             return f"{size:.1f} {unit}"
         size /= 1024
 
 
 def folder_size(path):
-    total_size = 0
+    total = 0
 
-    for root, dirs, files in os.walk(path):
+    for root, _, files in os.walk(path, followlinks=False):
         for name in files:
-            file_path = os.path.join(root, name)
             try:
-                total_size += os.path.getsize(file_path)
-            except (PermissionError, OSError):
+                total += os.path.getsize(os.path.join(root, name))
+            except (FileNotFoundError, PermissionError, OSError):
                 continue
 
-    return total_size
+    return total
 
 
-def largest_files(path, n):
-    file_list = []
+def largest_files(path, count=5):
+    files = []
 
-    for root, dirs, files in os.walk(path):
-        for name in files:
+    for root, _, names in os.walk(path, followlinks=False):
+        for name in names:
             file_path = os.path.join(root, name)
             try:
                 size = os.path.getsize(file_path)
-                file_list.append((size, file_path))
-            except (PermissionError, OSError):
+            except (FileNotFoundError, PermissionError, OSError):
                 continue
 
-    file_list.sort(reverse=True)
-    return file_list[:n]
+            files.append((size, file_path))
+
+    files.sort(key=lambda item: item[0], reverse=True)
+    return files[:count]
+
+
+def append_log(log_path, message):
+    with open(log_path, "a", encoding="utf-8") as log_file:
+        log_file.write(message + "\n")
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="Computer Health Monitor")
+    parser.add_argument(
+        "folder",
+        nargs="?",
+        help="Folder to scan (defaults to the current directory)",
+    )
+    parser.add_argument(
+        "--count",
+        type=int,
+        default=5,
+        help="Number of largest files to show",
+    )
+    parser.add_argument(
+        "--log",
+        default="health_log.txt",
+        help="Log file path",
+    )
+    return parser.parse_args()
 
 
 def main():
-    print("=" * 45)
-    print("COMPUTER HEALTH MONITOR")
-    print("=" * 45)
+    args = parse_args()
 
-    folder = input(
-        "\nEnter folder path to scan (Press Enter for current folder): "
-    ).strip()
+    if args.count < 1:
+        raise SystemExit("Error: --count must be at least 1.")
 
-    if not folder:
-        folder = os.getcwd()
+    folder = args.folder or os.getcwd()
+    folder = os.path.abspath(os.path.expanduser(folder))
 
     if not os.path.isdir(folder):
-        print("\nError: The folder does not exist!")
-        print("Please enter a valid folder path.")
-        return
+        raise SystemExit(f"Error: folder does not exist: {folder}")
 
     now = datetime.now()
     total, used, free = disk_usage(folder)
 
-    used_percent = (used / total) * 100
-    free_percent = (free / total) * 100
+    used_percent = (used / total) * 100 if total else 0
+    free_percent = (free / total) * 100 if total else 0
     total_folder_size = folder_size(folder)
-    big_files = largest_files(folder, 5)
+    big_files = largest_files(folder, args.count)
+
+    print("=" * 45)
+    print("COMPUTER HEALTH MONITOR")
+    print("=" * 45)
 
     print("\n========== HEALTH REPORT ==========")
     print("Date and Time:", now.strftime("%d-%m-%Y %H:%M:%S"))
@@ -88,11 +115,11 @@ def main():
     print("Scanned Folder:", folder)
     print("Folder Size:", human_size(total_folder_size))
 
-    print("\nTOP 5 LARGEST FILES")
+    print(f"\nTOP {args.count} LARGEST FILES")
 
     if big_files:
-        for index, (size, filepath) in enumerate(big_files, start=1):
-            print(f"{index}. {filepath} - {human_size(size)}")
+        for index, (size, file_path) in enumerate(big_files, start=1):
+            print(f"{index}. {file_path} - {human_size(size)}")
     else:
         print("No files found.")
 
@@ -102,9 +129,14 @@ def main():
     log_line = (
         f"{now.strftime('%Y-%m-%d %H:%M:%S')} | "
         f"Free Disk: {free_percent:.2f}% | "
-        f"Folder Size: {human_size(total_folder_size)}\n"
+        f"Folder Size: {human_size(total_folder_size)}"
     )
-    print("Summary saved to health_log.txt")
+
+    try:
+        append_log(args.log, log_line)
+        print(f"Summary saved to {args.log}")
+    except OSError as error:
+        print(f"Could not save summary: {error}")
 
 
 if __name__ == "__main__":
