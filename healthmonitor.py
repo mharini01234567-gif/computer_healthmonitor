@@ -133,6 +133,9 @@ def main():
         f"Free Disk: {free_percent:.2f}% | "
         f"Folder Size: {human_size(total_folder_size)}\n"
     )
+# Run the program
+if __name__ == "__main__":
+    main()
 
     with open("health_log.txt", "a", encoding="utf-8") as log:
         log.write(log_line)
