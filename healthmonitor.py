@@ -104,7 +104,7 @@ def main():
         f"Free Disk: {free_percent:.2f}% | "
         f"Folder Size: {human_size(total_folder_size)}\n"
     )
-    print("Summary saved to health_log.txt")
+     print("Summary saved to health_log.txt")
 
 
 if __name__ == "__main__":
