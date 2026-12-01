@@ -72,12 +72,10 @@ def largest_files(path, n):
 def main():
 
     print("=" * 45)
-    print("       COMPUTER HEALTH MONITOR")
+    print("COMPUTER HEALTH MONITOR")
     print("=" * 45)
 
-    folder = input(
-        "\nEnter folder path to scan (Press Enter for current folder): "
-    ).strip()
+    folder = input("\nEnter folder path to scan (Press Enter for current folder):").strip()
 
     if not folder:
         folder = os.getcwd()
