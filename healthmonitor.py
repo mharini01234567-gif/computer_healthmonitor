@@ -127,16 +127,21 @@ def main():
     print("\n===================================")
     print("Health report completed!")
 
-    # 6. Save summary to log file
+        # 6. Save summary to log file
     log_line = (
         f"{now.strftime('%Y-%m-%d %H:%M:%S')} | "
         f"Free Disk: {free_percent:.2f}% | "
         f"Folder Size: {human_size(total_folder_size)}\n"
     )
-# Run the program
+
+    with open("health_log.txt", "a", encoding="utf-8") as log:
+        log.write(log_line)
+
+    print("Summary saved to health_log.txt")
+
+
 if __name__ == "__main__":
     main()
-
     with open("health_log.txt", "a", encoding="utf-8") as log:
         log.write(log_line)
 
